@@ -20,7 +20,10 @@ const lexicalStorage = lexicalStore()
 
 const setActiveSearchTab = (tab: string) => {
   if (tab == TAB_SEARCH_SIMPLE) {
-    const val = lexicalStorage.selectedFieldsMain[0].selectedFieldsSub[0].value
+    let val: string = ''
+    if (lexicalStorage.selectedFieldsMain[0].selectedFieldsSub[0].name === entryWordField) {
+      val = lexicalStorage.selectedFieldsMain[0].selectedFieldsSub[0].value
+    }
     const sfc: SelectedFieldConfig = {
       id: randomId(),
       name: entryWordField,
@@ -34,8 +37,7 @@ const setActiveSearchTab = (tab: string) => {
     lexicalStorage.resetSelectedFieldsMain(sfc)
   }
   if (tab == TAB_SEARCH_ADVANCED) {
-    console.log('query:', lexicalStorage.getQuery())
-    searchQuery.value = lexicalStorage.searchQuery
+    searchQuery.value = lexicalStorage.getQuery()
   }
   lexicalStorage.setActiveSearchTab(tab)
 }
@@ -631,14 +633,14 @@ watch(
           <a href="https://ws.spraakbanken.gu.se/docs/karp#tag/Searching">Karp Query Language</a>
         </div>
         <div>
-          <input
+          <textarea
             @keyup.enter="updateData"
             class="search-input"
             type="text"
             :id="searchQuery"
             v-model="searchQuery"
             :placeholder="$t('search.advanced.placeholder')"
-          />
+          ></textarea>
         </div>
       </div>
       <button @click="updateData" class="search-button">
@@ -692,7 +694,7 @@ input:focus {
   flex-wrap: wrap;
   flex-direction: column;
   background-color: var(--color-background);
-  width: 480px;
+  width: min(100%, 480px);
 }
 
 .search-container-content {
@@ -976,7 +978,9 @@ input:focus {
 }
 
 .search-advanced .search-input {
-  width: 95%;
+  width: 440px;
+  height: 8rem;
+  vertical-align: top;
   margin-bottom: 1rem;
   margin-top: 1rem;
   margin-left: 0px;

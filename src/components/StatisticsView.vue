@@ -158,11 +158,13 @@ const showOverViewTotals = ref(false)
 
 const isSearchChanged = ref(false)
 const errorMessage = ref('')
+let latestRequestId = 0
 
 const fetchData = async () => {
+  const requestId = ++latestRequestId
   // abort any current running queries
   if (lexicalStorage.abortController !== null) {
-    //lexicalStorage.abortController.abort()
+    lexicalStorage.abortController.abort()
   }
 
   // JWT token valid?
@@ -188,6 +190,8 @@ const fetchData = async () => {
         newColumns as string[],
         columnCount.value as boolean,
       )
+      if (requestId !== latestRequestId) return false
+
       statisticsHeaders.value = headers
       // make sure any appearences of "entryWord" in headers
       // are replaced by "entry_word"
@@ -207,7 +211,9 @@ const fetchData = async () => {
       statisticsTotals.value = totals
       // reset
       lexicalStorage.statisticsPageStart = 1
+      return true
     } catch (error) {
+      if (requestId !== latestRequestId) return false
       errorMessage.value = t('error.fetching.data') + ' (' + error + ')'
     }
   } else {
@@ -220,12 +226,8 @@ watch(
   () => {
     if (currentTab.value === 'statistics') {
       if (lexicalStorage.isStatisticsSearch) {
-        if (lexicalStorage.abortController !== null) {
-          lexicalStorage.abortController.abort()
-        }
-        lexicalStorage.resetIsStatisticsLoading()
-        fetchData() // async
         lexicalStorage.setIsStatisticsSearch(false)
+        fetchData() // async
       }
     }
   },
@@ -236,9 +238,10 @@ watch(
   () => lexicalStorage.isStatisticsSearch,
   async () => {
     if (lexicalStorage.isStatisticsSearch) {
-      await fetchData()
       lexicalStorage.setIsStatisticsSearch(false)
-      updateOverview() // draw graph (if checked)
+      if (await fetchData()) {
+        updateOverview() // draw graph (if checked)
+      }
     }
   },
   { immediate: true },

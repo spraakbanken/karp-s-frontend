@@ -191,6 +191,7 @@ export const getStatisticsData = async (
   totals: StatisticsCell[]
 }> => {
   const lexicalStorage = lexicalStore()
+  const controller = new AbortController()
 
   try {
     lexicalStorage.incIsStatisticsLoading()
@@ -218,30 +219,30 @@ export const getStatisticsData = async (
       }
     }
 
-    lexicalStorage.abortController = new AbortController()
-    const signal = lexicalStorage.abortController.signal
+    lexicalStorage.abortController = controller
+    const signal = controller.signal
 
     const response = await axiosInstance.get(`/count`, {
       params: params,
       signal: signal,
     })
-    lexicalStorage.resetIsStatisticsLoading()
-    lexicalStorage.abortController = null
-
     return {
       headers: response.data.headers,
       table: response.data.table,
       totals: response.data.total,
     }
   } catch (error: unknown) {
-    lexicalStorage.decIsStatisticsLoading()
-
     if (axios.isCancel(error)) {
       // request was cancelled "by user", no error, return empty data
       return { headers: [], table: [], totals: [] }
     } else {
       const errMsg = handleError(error)
       throw new Error(errMsg ? errMsg : 'unknown')
+    }
+  } finally {
+    lexicalStorage.decIsStatisticsLoading()
+    if (lexicalStorage.abortController === controller) {
+      lexicalStorage.abortController = null
     }
   }
 }
