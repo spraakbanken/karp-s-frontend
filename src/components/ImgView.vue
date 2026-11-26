@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import router from '@/router'
 import { useI18n } from 'vue-i18n'
-import sprakbankenLogo from '@/assets/sprakbanken_text_light_theme.svg'
+import sprakbankenLogo from '@/assets/sprakbanken_logo.svg'
 
 const { t } = useI18n()
 

@@ -19,7 +19,7 @@ import {
   type FieldConfig,
   entryWordField,
 } from '@/types/datasetConfig'
-import { getTableData } from '@/api/apiService'
+import { getTableData, getTableSearchParams, getTableStats } from '@/api/apiService'
 import TableRowCompact from '@/components/TableRowCompact.vue'
 import ColVisDropDown from './ColVisDropDown.vue'
 import ColVisGlobalDropDown from './ColVisGlobalDropDown.vue'
@@ -87,7 +87,7 @@ watch(
   () => {
     //lexicalStorage.pageStart = currentPage.value
     //console.log('WATCH currentPageStart.value', currentPageRowStart.value)
-    fetchData()
+    fetchData(true)
   },
 )
 
@@ -95,7 +95,7 @@ watch(
   () => currentPageSize.value,
   () => {
     lexicalStorage.tablePageSize = currentPageSize.value
-    fetchData()
+    fetchData(false, true)
   },
 )
 
@@ -109,49 +109,101 @@ const doSort = (field: string, sortOrder: string) => {
 }
 
 const errorMessage = ref('')
+let paginationState: unknown = undefined
+let paginationStateFromSearch = false
+let tableStatsLoaded = false
+let paginationSearchKey = ''
 
-const fetchData = async () => {
-  // abort any current running queries
-  if (lexicalStorage.abortController !== null) {
-    lexicalStorage.abortController.abort()
-  }
-
-  // JWT token valid?
+const fetchData = async (pageChange = false, reuseStats = pageChange) => {
+  lexicalStorage.abortController?.abort()
+  lexicalStorage.resetIsTableLoading()
   checkJwtToken()
 
-  /*
-  // convert checkboxes to search "position"
-
-  for (let sf = 0; sf < lexicalStorage.selectedFieldsCount; sf++) {
-    if (lexicalStorage.selectedFields[sf].positionMedial) {
-      lexicalStorage.selectedFields[sf].position = POSITION_CONTAINS
-    } else if (lexicalStorage.selectedFields[sf].positionInitial) {
-      lexicalStorage.selectedFields[sf].position = POSITION_STARTSWITH
-    } else if (lexicalStorage.selectedFields[sf].positionFinal) {
-      lexicalStorage.selectedFields[sf].position = POSITION_ENDSWITH
-    } else {
-      lexicalStorage.selectedFields[sf].position = POSITION_EQUALS
-    }
-  }
-  */
-
+  const previousResult = tableResult.value
   lexicalStorage.setIsTableData(false)
-  const newDatasets = lexicalStorage.selectedDatasets
-  if (newDatasets.length > 0) {
-    try {
-      errorMessage.value = ''
-      const data = await getTableData(currentPageRowStart.value, currentPageSize.value)
-      if (Object.keys(data).length !== 0) {
-        tableResult.value = data
-        groupData()
+  tableResult.value = reuseStats
+    ? { ...previousResult, hits: [] }
+    : { hits: [], resourceHits: {}, resourceOrder: {}, total: 0 }
+  if (!reuseStats) {
+    tableStatsLoaded = false
+  }
+  errorMessage.value = ''
+  if (lexicalStorage.selectedDatasets.length === 0) {
+    return
+  }
+
+  const controller = new AbortController()
+  lexicalStorage.abortController = controller
+  const params = getTableSearchParams(currentPageRowStart.value, currentPageSize.value)
+
+  // reset paginationState if search parameters have changed
+  const searchKey = JSON.stringify([params.resources, params.q, params.sort, params.size])
+  if (paginationSearchKey !== searchKey) {
+    paginationState = undefined
+    paginationStateFromSearch = false
+    paginationSearchKey = searchKey
+  }
+
+  const searchParams: Record<string, unknown> = { ...params }
+  if (pageChange && paginationState != null) {
+    searchParams.paginationState = paginationState
+  }
+  const isCurrent = () =>
+    lexicalStorage.abortController === controller && !controller.signal.aborted
+  lexicalStorage.incIsTableLoading()
+
+  const searchTask = getTableData(searchParams, controller.signal)
+    .then((data) => {
+      if (!isCurrent()) {
+        return
       }
-      lexicalStorage.setIsTableData(tableResult.value.total > 0)
-    } catch (error) {
-      errorMessage.value = t('error.fetching.data') + ' (' + error + ')'
-    }
-  } else {
-    tableResult.value = { hits: [], resourceHits: {}, resourceOrder: {}, total: 0 }
-    //currentValues.value = []
+      if (data.paginationState != null) {
+        paginationState = data.paginationState
+        paginationStateFromSearch = true
+      }
+      tableResult.value = { ...tableResult.value, hits: data.hits }
+      groupData()
+      lexicalStorage.setIsTableData(data.hits.length > 0)
+    })
+    .catch((error) => {
+      if (isCurrent()) {
+        errorMessage.value = t('error.fetching.data') + ' (' + error + ')'
+      }
+    })
+    .finally(() => {
+      if (isCurrent()) {
+        lexicalStorage.resetIsTableLoading()
+      }
+    })
+
+  const statsTask =
+    reuseStats && tableStatsLoaded
+      ? Promise.resolve()
+      : getTableStats(params, controller.signal)
+          .then((stats) => {
+            if (!isCurrent()) {
+              return
+            }
+            if (!paginationStateFromSearch && stats.paginationState != null) {
+              paginationState = stats.paginationState
+            }
+            tableStatsLoaded = true
+            tableResult.value = {
+              ...tableResult.value,
+              resourceOrder: stats.resourceOrder,
+              resourceHits: stats.resourceHits,
+              total: stats.total,
+            }
+          })
+          .catch((error) => {
+            if (isCurrent()) {
+              errorMessage.value = t('error.fetching.data') + ' (' + error + ')'
+            }
+          })
+
+  await Promise.all([searchTask, statsTask])
+  if (lexicalStorage.abortController === controller) {
+    lexicalStorage.abortController = null
   }
 }
 
@@ -209,6 +261,7 @@ watch(
       //currentValues.value = []
     }
   },
+  { flush: 'sync' },
 )
 
 watch(
@@ -216,6 +269,13 @@ watch(
   (newDatasets) => {
     //console.log('WATCH TableView: selectedDatasets', lexicalStorage.selectedDatasets)
     if (newDatasets.length === 0) {
+      paginationState = undefined
+      paginationStateFromSearch = false
+      tableStatsLoaded = false
+      //paginationSearchKey = ''
+      lexicalStorage.abortController?.abort()
+      lexicalStorage.resetIsTableLoading()
+      lexicalStorage.setIsTableData(false)
       tableResult.value = { hits: [], resourceHits: {}, resourceOrder: {}, total: 0 }
       //currentValues.value = []
     } else if (newDatasets.length === 1) {
@@ -260,6 +320,9 @@ watch(
   () => {
     if (lexicalStorage.isTableSearch) {
       lexicalStorage.setIsTableSearch(false)
+      paginationState = undefined
+      paginationStateFromSearch = false
+      //paginationSearchKey = ''
       fetchData()
     }
   },
@@ -348,9 +411,11 @@ const picsbarFractionTotalClass = (ds: string) => {
                     }"
                     @click="picsbar(value)"
                   >
-                    <template v-if="Object.keys(tableResult.resourceOrder).length < 6">
-                      {{ lexicalStorage.datasetLabels[value] }}
-                    </template>
+                    <div class="picsbar-label-container">
+                      <span class="picsbar-cell-label">
+                        {{ lexicalStorage.datasetLabels[value] }}
+                      </span>
+                    </div>
                     <span :class="picsbarFractionTotalClass(value)"
                       >{{ lexicalStorage.datasetLabels[value] }}:
                       {{ tableResult.resourceHits[value] }}</span
@@ -361,10 +426,14 @@ const picsbarFractionTotalClass = (ds: string) => {
             </tbody>
           </table>
           <!-- picsbar position indicator -->
-          <table class="picsbar-pos">
+          <table v-if="tableResult.total > 0" class="picsbar-pos">
             <tbody>
               <tr>
-                <td :style="{ width: 100 * (currentPageRowStart / tableResult.total) + '%' }"></td>
+                <template v-if="currentPageRowStart > 0">
+                  <td
+                    :style="{ width: 100 * (currentPageRowStart / tableResult.total) + '%' }"
+                  ></td>
+                </template>
                 <td
                   :style="{
                     width: Math.max(0.25, 100 * (currentPageSize / tableResult.total)) + '%',
@@ -387,20 +456,21 @@ const picsbarFractionTotalClass = (ds: string) => {
         <ColVisGlobalDropDown />
       </div>
       <TablePagination
+        v-if="tableResult.total > 0"
         :tableResultTotal="tableResult.total"
         :paginationId="'paginationTop'"
       ></TablePagination>
-
       <!-- tables -->
       <div class="table-container" ref="tableContainerRef">
         <template v-for="(item, ds, index) in tableResultGrpSorted" :key="index">
-          <table v-if="tableResult.total > 0" class="fancy-table">
+          <table v-if="item.length > 0" class="fancy-table">
             <tbody>
               <!-- show dataset name -->
               <tr>
                 <td colspan="100%" class="dataset-label">
                   {{ lexicalStorage.datasetLabels[ds] }}
                   <button class="button" @click="clickResourceInfo(ds)">Info</button>
+                  <!-- breaks, TODO -->
                   <span class="hits">
                     {{ tableResult.resourceHits[ds] }}
                     {{
@@ -409,6 +479,7 @@ const picsbarFractionTotalClass = (ds: string) => {
                         : $t('table.total.hit')
                     }}
                   </span>
+
                   <ColVisDropDown :resourceId="ds" :table-container="tableContainerRef" />
                   <span v-for="(value, i) in item[0].entry" :key="i"> </span>
                 </td>
@@ -506,6 +577,7 @@ const picsbarFractionTotalClass = (ds: string) => {
       </div>
       <!-- pagination -->
       <TablePagination
+        v-if="tableResult.total > 0"
         :tableResultTotal="tableResult.total"
         :paginationId="'paginationBottom'"
       ></TablePagination>
@@ -584,12 +656,15 @@ const picsbarFractionTotalClass = (ds: string) => {
   margin-right: 0.5rem;
   font-weight: bold;
 }
+
 .picsbar-wrapper {
+  border: 1px solid var(--color-border);
+
   flex: 1;
 }
+
 .picsbar {
   table-layout: fixed;
-  overflow-x: clip;
   margin: 0;
   border-color: var(--color-border);
   border-spacing: 0;
@@ -601,14 +676,32 @@ const picsbarFractionTotalClass = (ds: string) => {
 }
 
 .picsbar td {
-  border: 1px solid var(--color-border);
+  border: none; /*1px solid var(--color-border);*/
   max-height: 16px;
   text-align: center;
   white-space: nowrap;
   cursor: pointer;
+  /*padding-right: 0.25rem;*/
   margin: 0;
   padding: 0;
 }
+
+.picsbar-label-container {
+  container-type: inline-size;
+}
+
+.picsbar-cell-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container (max-width: 30px) {
+  .picsbar-cell-label {
+    display: none;
+  }
+}
+
 .picsbar td:nth-child(even) {
   background-color: var(--table-row-even-bg);
 }
@@ -711,11 +804,12 @@ const picsbarFractionTotalClass = (ds: string) => {
 }
 
 .picsbar-pos td {
-  border: none;
+  border: none; /*1px solid transparent;*/
   text-align: center;
   white-space: nowrap;
   margin: 0;
   padding: 0;
+  /*padding-right: 0.25rem;*/
 }
 
 .picsbar-pos tr:hover {

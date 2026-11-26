@@ -134,51 +134,26 @@ const createQuery = () => {
 }
 */
 
-export const getTableData = async (pageStart: number, pageSize: number) => {
+// Build the parameters once so both requests use the same search state.
+export const getTableSearchParams = (pageStart: number, pageSize: number) => {
   const lexicalStorage = lexicalStore()
-
-  try {
-    lexicalStorage.incIsTableLoading()
-    const datasets = lexicalStorage.selectedDatasets
-    const params: Record<string, string> = {}
-
-    // datasets
-    const resources = datasets.join(',')
-    params['resources'] = resources
-
-    // query/field parameters
-    params['q'] = lexicalStorage.getQuery() // createQuery()
-    params['sort'] = lexicalStorage.tableSortField + '|' + lexicalStorage.tableSortOrder
-    params['size'] = pageSize.toString()
-    params['from'] = pageStart.toString()
-
-    lexicalStorage.abortController = new AbortController()
-    const signal = lexicalStorage.abortController.signal
-
-    //console.log('params:', params)
-
-    const response = await axiosInstance.get(`/search`, {
-      params: params,
-      signal: signal,
-      /*      headers: {
-        Authorization: `Bearer ${localStorage.getItem('jwt')}`, // Use Bearer token authentication
-      },*/
-    })
-    lexicalStorage.resetIsTableLoading()
-    lexicalStorage.abortController = null
-
-    return response.data
-  } catch (error) {
-    lexicalStorage.decIsTableLoading()
-
-    if (axios.isCancel(error)) {
-      // request was cancelled "by user", no error, return empty data
-      return {}
-    } else {
-      const errMsg = handleError(error)
-      throw new Error(errMsg ? errMsg : 'unknown')
-    }
+  return {
+    resources: lexicalStorage.selectedDatasets.join(','),
+    q: lexicalStorage.getQuery(),
+    sort: lexicalStorage.tableSortField + '|' + lexicalStorage.tableSortOrder,
+    size: pageSize.toString(),
+    from: pageStart.toString(),
   }
+}
+
+export const getTableData = async (params: Record<string, unknown>, signal: AbortSignal) => {
+  const response = await axiosInstance.get('/search', { params, signal })
+  return response.data
+}
+
+export const getTableStats = async (params: Record<string, string>, signal: AbortSignal) => {
+  const response = await axiosInstance.get('/search/stats', { params, signal })
+  return response.data
 }
 
 export const getStatisticsData = async (

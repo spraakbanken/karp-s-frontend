@@ -1,5 +1,7 @@
 import { watch } from 'vue'
 import type { Router } from 'vue-router'
+import { i18n } from '@/i18n'
+
 import { lexicalStore } from '@/stores/store'
 import {
   entryWordField,
@@ -140,6 +142,8 @@ export function syncStoreWithRouter(router: Router): SyncResult {
     const newQuery: Record<string, string | number> = {
       /*...currentQuery, */
       resources: lexicalStorage.selectedDatasets.join(','),
+      // add lang parameter to the URL query string, based on the active locale in the store
+      lang: lexicalStorage.activeLocale === 'sv' ? 'swe' : 'eng',
     }
     // query string (search field)
     if (
@@ -172,12 +176,10 @@ export function syncStoreWithRouter(router: Router): SyncResult {
     }
     // compile
     if (lexicalStorage.selectedCompileFields.length !== 0) {
-      if (
-        !(
-          lexicalStorage.selectedCompileFields.length === 1 &&
-          lexicalStorage.selectedCompileFields[0] === entryWordField
-        )
-      ) {
+      if (!(
+        lexicalStorage.selectedCompileFields.length === 1 &&
+        lexicalStorage.selectedCompileFields[0] === entryWordField
+      )) {
         newQuery.compile = lexicalStorage.selectedCompileFields.join(',')
       }
     }
@@ -214,6 +216,7 @@ export function syncStoreWithRouter(router: Router): SyncResult {
 
   watch(
     () => ({
+      locale: lexicalStorage.activeLocale,
       resources: lexicalStorage.selectedDatasets,
       q: [
         lexicalStorage.selectedFieldsMain,
@@ -240,7 +243,13 @@ export function syncStoreWithRouter(router: Router): SyncResult {
   const initializeStoreFromQuery = (): SyncResult => {
     const query = new URLSearchParams(window.location.search)
 
-    //console.log('initializeStoreFromQuery: query=', query)
+    // is a lang parameter present in the URL? If so, set the i18n locale accordingly
+    const lang = query.get('lang')
+    const locale = lang === 'eng' ? 'en' : lang === 'swe' ? 'sv' : null
+    if (locale !== null) {
+      lexicalStorage.setLocale(locale)
+      i18n.global.locale.value = locale
+    }
 
     let syncResult: SyncResult = SyncResult.SYNC_RESULT_NOT_SYNCED
 

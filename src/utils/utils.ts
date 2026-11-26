@@ -78,8 +78,14 @@ export const secondsToDate = (seconds: string): string => {
   return date.toISOString().substring(0, 10)
 }
 
+export const formatInt = (num: number): string => {
+  const { locale } = useI18n()
+
+  return num.toLocaleString(locale.value)
+}
+
 export const formatNumber = (num: number): string => {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
 
   const map = [
     { suffix1: t('number.trillion'), suffix: t('number.trillions'), threshold: 1e12 },
@@ -92,9 +98,13 @@ export const formatNumber = (num: number): string => {
   const found = map.find((x) => Math.abs(num) >= x.threshold)
   if (found) {
     const formattedNumber: number = num / found?.threshold
-    const factionDigits = found?.threshold === 1e3 && formattedNumber < 10 ? 1 : 0
+    const fractionDigits = found?.threshold === 1e3 && formattedNumber < 10 ? 1 : 0
     const formatted =
-      formattedNumber.toFixed(factionDigits) +
+      formattedNumber.toLocaleString(locale.value, {
+        minimumFractionDigits: fractionDigits,
+        maximumFractionDigits: fractionDigits,
+        useGrouping: true,
+      }) +
       ' ' +
       (formattedNumber < 1.5 ? found.suffix1 : found.suffix)
     return formatted

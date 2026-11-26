@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { lexicalStore } from '@/stores/store'
+import { formatInt } from '@/utils/utils'
 
 const props = defineProps<{
   tableResultTotal: number
@@ -83,14 +84,14 @@ const itemsPerPage = () => {
       </button>
       <button
         @click="nextPage"
-        :disabled="currentPageRowStart + currentPageSize >= props.tableResultTotal - 1"
+        :disabled="currentPageRowStart + currentPageSize >= props.tableResultTotal"
         :aria-label="$t('aria.next.page')"
       >
         <font-awesome-icon :icon="['fas', 'forward']" />
       </button>
       <button
         @click="lastPage"
-        :disabled="currentPageRowStart + currentPageSize >= props.tableResultTotal - 1"
+        :disabled="currentPageRowStart + currentPageSize >= props.tableResultTotal"
         :aria-label="$t('aria.last.page')"
       >
         <font-awesome-icon :icon="['fas', 'forward-step']" />
@@ -110,12 +111,12 @@ const itemsPerPage = () => {
       </select>
     </span>
     <span class="subsection">
-      {{ $t('table.footer.hit') }}: {{ currentPageRowStart + 1 }}-{{
+      {{ $t('table.footer.hit') }}: {{ formatInt(currentPageRowStart + 1) }}&nbsp;-&nbsp;{{
         currentPageRowStart + currentPageSize > props.tableResultTotal
-          ? props.tableResultTotal
-          : currentPageRowStart + currentPageSize
+          ? formatInt(props.tableResultTotal)
+          : formatInt(currentPageRowStart + currentPageSize)
       }}
-      {{ $t('table.of') }} {{ props.tableResultTotal }}
+      {{ $t('table.of') }} {{ formatInt(props.tableResultTotal) }}
     </span>
   </div>
 </template>
