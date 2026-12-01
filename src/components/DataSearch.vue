@@ -443,7 +443,11 @@ watch(
                         class="dropdown-item"
                         @click="selectedFieldAdd(param.name, mainExpression.id, subExpression.id)"
                       >
-                        <label>
+                        <label
+                          :class="{
+                            'header-list': lexicalStorage.isList(param.name),
+                          }"
+                        >
                           <!--
                           <button
                             class="action-button"
@@ -863,6 +867,10 @@ input:focus {
 
 .dropdown-item:hover {
   background-color: var(--color-background-hover);
+}
+
+.header-list {
+  font-style: italic;
 }
 
 .dropdown-tags {

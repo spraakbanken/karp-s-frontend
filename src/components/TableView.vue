@@ -864,6 +864,7 @@ const picsbarFractionTotalClass = (ds: string) => {
 .header-list {
   background-color: var(--sb-grey-light);
   color: black;
+  font-style: italic;
 }
 
 .header-compile {

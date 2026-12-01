@@ -496,7 +496,13 @@ onBeforeUnmount(() => {
                     </div>
                     <div class="datasets-info-label">{{ $t('dataset.fields') }}</div>
                     <div class="text-table">
-                      <div v-for="item in datasetInfo.fields" :key="item.name">
+                      <div
+                        v-for="item in datasetInfo.fields"
+                        :key="item.name"
+                        :class="{
+                          'header-list': lexicalStorage.isList(item.name),
+                        }"
+                      >
                         {{ lexicalStorage.localizeField(item.name) }}
                       </div>
                     </div>
@@ -760,6 +766,10 @@ onBeforeUnmount(() => {
 }
 
 .datasets-info-description {
+  font-style: italic;
+}
+
+.header-list {
   font-style: italic;
 }
 

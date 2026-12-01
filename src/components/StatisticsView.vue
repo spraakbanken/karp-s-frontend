@@ -821,6 +821,9 @@ const updateOverview = () => {
             v-for="param in currentCommonFields"
             :key="param.name"
             class="statistics-dropdown-item"
+            :class="{
+              'header-list-mark': lexicalStorage.isList(param.name),
+            }"
           >
             <input
               type="checkbox"
@@ -860,6 +863,9 @@ const updateOverview = () => {
             v-for="param in currentCommonFields"
             :key="param.name"
             class="statistics-dropdown-item"
+            :class="{
+              'header-list-mark': lexicalStorage.isList(param.name),
+            }"
           >
             <input
               type="checkbox"
@@ -1305,6 +1311,11 @@ svg g text {
 .header-list {
   background-color: var(--sb-grey-light);
   color: black;
+  font-style: italic;
+}
+
+.header-list-mark {
+  font-style: italic;
 }
 
 .header-count {
