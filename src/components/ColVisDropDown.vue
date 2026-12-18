@@ -26,19 +26,6 @@ const toggleDropdown = () => {
   isOpen.value = !isOpen.value
 }
 
-const toggleItem = (index: number) => {
-  /*
-  const visible = lexicalStorage.columnVis[props.resourceId][index].vis
-  const visibleCount = lexicalStorage.columnVis[props.resourceId].reduce((count, item) => {
-    return item.vis ? count + 1 : count
-  }, 0)
-  if (!visible || visibleCount > 1) {
-  */
-  lexicalStorage.columnVis[props.resourceId][index].vis =
-    !lexicalStorage.columnVis[props.resourceId][index].vis
-  //}
-}
-
 const selectAll = () => {
   lexicalStorage.columnVis[props.resourceId].forEach((f) => (f.vis = true))
 }
@@ -105,12 +92,11 @@ watch(
         :key="index"
         class="dropdown-item"
       >
-        <label>
+        <label @mousedown.prevent>
           <input
             type="checkbox"
             :value="item"
             v-model="lexicalStorage.columnVis[props.resourceId][index].vis"
-            @click="toggleItem(index)"
           />
           {{ lexicalStorage.localizeField(item.columnField) }}
         </label>
@@ -193,6 +179,10 @@ watch(
 }
 
 .dropdown-item input {
+  cursor: pointer;
+}
+
+.dropdown-item label {
   cursor: pointer;
 }
 </style>

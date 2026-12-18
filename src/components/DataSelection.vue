@@ -291,6 +291,14 @@ watch(searchDatasets, () => {
   doFilterDatasets()
 })
 
+watch(
+  () => lexicalStorage.currentConfig.resources,
+  () => {
+    doFilterDatasets()
+  },
+  { deep: true },
+)
+
 // mounted
 
 onMounted(() => {
