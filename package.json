@@ -33,7 +33,7 @@
     "jwt-decode": "^4.0.0",
     "pinia": "^2.3.1",
     "vue": "^3.5.13",
-    "vue-i18n": "^10.0.5",
+    "vue-i18n": "^11.5.2",
     "vue-matomo": "^4.2.0",
     "vue-router": "^4.5.0"
   },
@@ -54,12 +54,12 @@
     "eslint-plugin-vue": "^9.32.0",
     "jiti": "^2.4.2",
     "jsdom": "^26.0.0",
-    "npm-run-all2": "^7.0.2",
+    "npm-run-all2": "^9.1.0",
     "prettier": "^3.4.2",
     "typescript": "~5.7.3",
     "vite": "^6.0.11",
     "vite-plugin-vue-devtools": "^7.7.0",
-    "vitest": "^3.0.2",
-    "vue-tsc": "^2.2.0"
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.3"
   }
 }
